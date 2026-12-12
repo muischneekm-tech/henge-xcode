@@ -89,6 +89,9 @@ IOS_OBJ = $(patsubst %.c,$(IB)/%.o,$(filter %.c,$(IOS_SRC))) \
 
 ios-lib: $(IB)/libhengevm.a
 
+$(IB):
+	mkdir -p $(IB)
+
 $(IB)/core/mmu.o: core/mmu.c core/*.h | $(IB)
 	@mkdir -p $(dir $@)
 	$(IOS_CC) $(CFLAGS) -mgeneral-regs-only -c $< -o $@
