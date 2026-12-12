@@ -2,8 +2,8 @@
    Stripped to boot + stop + state: no networking, audio, snapshot, install or
    translation layer, because Xcode's build pipeline doesn't need them. */
 
-#include "host/vm.h"
-#include "host/disk.h"
+#include "vm.h"
+#include "disk.h"
 #include "machine.h"
 #include "cfg.h"
 #include "vmapple.h"
