@@ -1,0 +1,72 @@
+# .github/workflows/build-ipa.yml
+#
+# Builds a Henge-Xcode.ipa from this fork on a GitHub-hosted macOS runner,
+# no Mac needed. Free on a PUBLIC repo: public repos get unlimited minutes
+# on hosted runners, including macOS. On a private repo, macOS minutes bill
+# at 10x, so the free tier's ~2000 min/month is only ~200 macOS minutes.
+#
+# The IPA comes out signed ad hoc (package_ipa.sh's normal output).
+# SideStore/AltStore re-signs it with your certificate on install and keeps
+# the entitlements it can; increased-memory-limit only survives if your
+# certificate carries it, and Henge-Xcode falls back to file-backed guest
+# RAM without it.
+#
+# JIT note: the default build links only the engine. On iOS 27 (TXM) an app
+# can only get executable memory from an attached debugger, so JIT reports
+# unavailable unless you add StikJIT (from a Husk checkout) — see the
+# commented-out "Checkout Husk" step below.
+
+name: Build Henge-Xcode IPA
+
+# Manual only (Actions tab > Build Henge-Xcode IPA > Run workflow): pushes
+# to main don't build an IPA.
+on:
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    # Xcode 27 image (arm64). Plain `xcode-27` is a standard runner, so it's
+    # free on public repos; `xcode-27-xlarge` is a paid larger runner.
+    # Table: https://github.com/actions/runner-images#available-images
+    runs-on: xcode-27
+    timeout-minutes: 120
+
+    steps:
+      - name: Check out Henge-Xcode (this fork)
+        uses: actions/checkout@v4
+
+      # - name: Checkout Husk (for StikJIT / TXM JIT on iOS 27)
+      #   uses: actions/checkout@v4
+      #   with:
+      #     repository: Leviidev/Husk
+      #     path: Husk
+      #   # Uncomment to ship StikJIT.framework in the app Frameworks so JIT
+      #   # works on iOS 27 without a separate debugger. You'd also need to
+      #   # uncomment fetch_deps.sh and the StikJIT embed script in project.yml.
+
+      - name: Cache the iOS engine build
+        uses: actions/cache@v4
+        with:
+          path: build/ios
+          key: henge-xcode-ios-lib-${{ hashFiles('Makefile', 'core/*.c', 'core/*.h', 'host/*.c', 'host/*.h', 'devices/*.c', 'devices/*.h') }}
+
+      - name: Install build tools
+        run: |
+          set -euxo pipefail
+          brew install xcodegen
+
+      # Build the arm64 iOS static library (libhengevm.a) that the app links.
+      - name: Build the engine (ios-lib)
+        run: make ios-lib
+
+      # Generate the Xcode project from ios/project.yml, build Release, and
+      # package the ad-hoc-signed IPA to ~/Desktop/Henge-Xcode.ipa.
+      - name: Package Henge-Xcode.ipa
+        run: make package-ipa
+
+      - name: Upload Henge-Xcode.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Henge-Xcode-ipa-${{ github.sha }}
+          path: /Users/runner/Desktop/Henge-Xcode.ipa
+          if-no-files-found: error

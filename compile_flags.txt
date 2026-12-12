@@ -1,0 +1,11 @@
+-std=c11
+-Wall
+-Wextra
+-Icore
+-Ihost
+-Idevices
+-Itl/loader
+-Itl/shim/xcode
+-Imacos_shim
+-framework Foundation
+-framework CoreFoundation

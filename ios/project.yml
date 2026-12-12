@@ -1,0 +1,71 @@
+name: Henge-Xcode
+options:
+  bundleIdPrefix: com.henge
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    HENGE_BUNDLE_IDENTIFIER: com.henge.xcode
+    HENGE_ENTITLEMENTS: Henge/Henge.entitlements
+    ARCHS: arm64
+    ONLY_ACTIVE_ARCH: YES
+    ENABLE_BITCODE: NO
+    SWIFT_VERSION: "5.0"
+    SWIFT_OPTIMIZATION_LEVEL: "-O"
+    GCC_OPTIMIZATION_LEVEL: "2"
+    CLANG_C_LANGUAGE_STANDARD: c11
+
+targets:
+  Henge-Xcode:
+    type: application
+    platform: iOS
+    sources:
+      - path: Henge
+        excludes:
+          - "Resources/**"
+          - "Info.plist"
+          - "Henge.entitlements"
+          - "Native/henge-ios-jit.c"
+      - path: Henge/Native
+        excludes:
+          - "henge-ios-jit.c"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(HENGE_BUNDLE_IDENTIFIER)
+        PRODUCT_NAME: Henge-Xcode
+        INFOPLIST_FILE: Henge/Info.plist
+        CODE_SIGN_ENTITLEMENTS: $(HENGE_ENTITLEMENTS)
+        SWIFT_OBJC_BRIDGING_HEADER: Henge/HengeBridge.h
+        TARGETED_DEVICE_FAMILY: "1,2"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+        HEADER_SEARCH_PATHS:
+          - "$(SRCROOT)/../core"
+          - "$(SRCROOT)/../host"
+          - "$(SRCROOT)/../devices"
+        LIBRARY_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(SRCROOT)/../build/ios"
+          - "$(SRCROOT)/deps/lib"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          # The engine (make ios-lib).
+          - "-lhengevm"
+          - "-lz"
+          - "-lcompression"   # compression_decode_buffer for BootROM LZFSE decompression
+          - "-framework Foundation"
+          - "-framework CoreFoundation"
+          - "-framework Metal"
+          - "-framework IOSurface"
+          - "-framework QuartzCore"
+          - "-ObjC"
+    preBuildScripts:
+      - name: Build the engine (ios-lib)
+        script: |
+          set -e
+          cd "$SRCROOT/.."
+          make ios-lib
+        basedOnDependencyAnalysis: false

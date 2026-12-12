@@ -1,0 +1,10 @@
+build/
+.DS_Store
+*.ipa
+*.tipa
+*.dmg
+*.xcuserdata/
+*.xccheckout/
+DerivedData/
+.vscode/
+.idea/
