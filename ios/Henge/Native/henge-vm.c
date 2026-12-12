@@ -6,7 +6,7 @@
 #include "host/disk.h"
 #include "machine.h"
 #include "devices/cfg.h"
-#include "devices/vmapple.h"
+#include "vmapple.h"
 
 #include <stdio.h>
 #include <stdlib.h>
