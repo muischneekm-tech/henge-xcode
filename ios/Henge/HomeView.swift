@@ -3,7 +3,7 @@ import SwiftUI
 /// The Macs tab: list available disk images and boot one.
 struct HomeView: View {
     @Binding var running: VirtualMac?
-    @Binding var tab: RootView.Tab
+    @Binding var tab: Tab
     @ObservedObject private var machines = Machines.shared
 
     var body: some View {

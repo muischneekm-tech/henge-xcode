@@ -11,7 +11,7 @@ final class Entitlements {
         let dict = Bundle.main.object(forInfoDictionaryKey: "Entitlements") as? [String: Any] ?? [:]
         increasedMemory = dict["com.apple.developer.kernel.increased-memory-limit"] as? Bool == true
         extendedAddressing = dict["com.apple.developer.kernel.extended-virtual-addressing"] as? Bool == true
-        memoryLimitAtLaunch = (dict["com.apple.developer.kernel.memory-limit"] as? NSNumber)?.uint64 ?? 0
+        memoryLimitAtLaunch = (dict["com.apple.developer.kernel.memory-limit"] as? NSNumber)?.uint64Value ?? 0
         HengeLog.log("entitlements", "increased=\(increasedMemory) extended=\(extendedAddressing) limit=\(memoryLimitAtLaunch >> 20) MB")
     }
 }

@@ -9,10 +9,10 @@ class HengeAppDelegate: NSObject, UIApplicationDelegate {
     }
 
     func applicationWillResignActive(_ application: UIApplication) {
-        JITBootstrap.suspendIfNeeded()
+        JITBootstrap.shared.suspendIfNeeded()
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
-        JITBootstrap.resumeIfNeeded()
+        JITBootstrap.shared.resumeIfNeeded()
     }
 }

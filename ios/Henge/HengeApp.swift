@@ -7,7 +7,7 @@ struct HengeXcodeApp: App {
     init() {
         HengeLog.start()
         HengeLog.log("app", "Henge-Xcode: macOS emulator for building apps with Xcode")
-        JITBootstrap.installTrapGuard()
+        JITBootstrap.shared.installTrapGuard()
         Machines.shared.collectImports()
     }
 
@@ -46,12 +46,12 @@ struct RootView: View {
             .task {
                 for _ in 0..<100 {
                     guard !Task.isCancelled else { return }
-                    if JITBootstrap.prewarmed || JITBootstrap.isLive {
+                    if JITBootstrap.shared.prewarmed || JITBootstrap.shared.isLive {
                         jit.objectWillChange.send()
                         return
                     }
-                    if JITBootstrap.debuggedFlag || JITBootstrap.canGrantOwnJIT {
-                        JITBootstrap.prewarm()
+                    if JITBootstrap.shared.debuggedFlag || JITBootstrap.shared.canGrantOwnJIT {
+                        JITBootstrap.shared.prewarm()
                         jit.objectWillChange.send()
                         return
                     }

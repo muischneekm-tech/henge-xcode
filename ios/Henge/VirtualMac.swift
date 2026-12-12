@@ -39,7 +39,7 @@ final class VirtualMac: ObservableObject, Identifiable, Equatable {
         } else {
             state = "running"
         }
-        return rc
+        return Int(rc)
     }
 
     func stop() {
