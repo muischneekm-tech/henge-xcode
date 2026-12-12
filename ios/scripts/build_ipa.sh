@@ -52,7 +52,7 @@ for src in "${C_SRCS[@]}"; do
   C_OBJS+=("$BUILD/$base.o")
 done
 
-echo "[build_ipa] compiling Swift module (all files together)..."
+echo "[build_ipa] compiling Swift + linking executable in one pass..."
 SWIFT_SRCS=(
   "$IOS/Henge/HengeApp.swift"
   "$IOS/Henge/HengeAppDelegate.swift"
@@ -70,20 +70,11 @@ SWIFT_SRCS=(
   "$IOS/Henge/BootROM.swift"
   "$IOS/Henge/JITSetupFlow.swift"
 )
-SWIFT_OBJS=()
-for src in "${SWIFT_SRCS[@]}"; do
-  base="$(basename "${src%.*}")"
-  xcrun --sdk iphoneos swiftc -target arm64-apple-ios17.0 -sdk "$SDK" \
-    -emit-object -c "$src" -o "$BUILD/$base.o" \
-    -import-objc-header "$IOS/Henge/HengeBridge.h" \
-    -I"$ROOT/core" -I"$ROOT/host" -I"$ROOT/devices"
-  SWIFT_OBJS+=("$BUILD/$base.o")
-done
-
-echo "[build_ipa] linking executable (swiftc links Swift runtime automatically)..."
 xcrun --sdk iphoneos swiftc -target arm64-apple-ios17.0 -sdk "$SDK" \
   -o "$MACO/Henge-Xcode" \
-  "${C_OBJS[@]}" "${SWIFT_OBJS[@]}" \
+  "${C_OBJS[@]}" "${SWIFT_SRCS[@]}" \
+  -import-objc-header "$IOS/Henge/HengeBridge.h" \
+  -I"$ROOT/core" -I"$ROOT/host" -I"$ROOT/devices" \
   -framework Foundation -framework CoreFoundation -framework UIKit -framework SwiftUI \
   -framework Metal -framework IOSurface -framework QuartzCore -framework CoreGraphics \
   -framework CoreText -lz -lcompression
