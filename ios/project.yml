@@ -27,10 +27,8 @@ targets:
           - "Resources/**"
           - "Info.plist"
           - "Henge.entitlements"
-          - "Native/henge-ios-jit.c"
       - path: Henge/Native
-        excludes:
-          - "henge-ios-jit.c"
+        excludes: []
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(HENGE_BUNDLE_IDENTIFIER)
