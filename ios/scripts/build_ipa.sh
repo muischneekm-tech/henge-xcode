@@ -36,6 +36,7 @@ C_SRCS=(
   "$ROOT/devices/virtio_input.c" "$ROOT/devices/virtio_net.c"
   "$ROOT/devices/virtio_snd.c" "$ROOT/devices/virtio_usb.c"
   "$ROOT/devices/xhci.c" "$ROOT/devices/metallib.c"
+  "$ROOT/devices/pvg_metal.m"
   "$IOS/Henge/Native/henge-vm.c" "$IOS/Henge/Native/henge-ios-jit.c"
 )
 C_OBJS=()
