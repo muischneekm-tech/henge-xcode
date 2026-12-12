@@ -30,7 +30,7 @@ xcodebuild -project Henge-Xcode.xcodeproj -scheme "Henge-Xcode" -configuration R
     -derivedDataPath "$DD" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
     build > "$DD.buildlog" 2>&1 || {
-    grep -E "error:|BUILD" "$DD.buildlog" | sort -u >&2
+    grep -E "error:|undefined|symbol|ld:|BUILD" "$DD.buildlog" | sort -u >&2
     echo "==> the build failed; nothing packaged" >&2
     exit 1
 }

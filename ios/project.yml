@@ -62,12 +62,16 @@ targets:
           - "-lhengevm"
           - "-lz"
           - "-lcompression"   # compression_decode_buffer for BootROM LZFSE decompression
-          - "-framework Foundation"
-          - "-framework CoreFoundation"
-          - "-framework Metal"
-          - "-framework IOSurface"
-          - "-framework QuartzCore"
-          - "-ObjC"
+          - "-lstdc++"        # C++ standard library, in case
+          - "-ObjC"           # load Objective-C categories from tl_bundle.m etc.
+          - "-all_load"       # force-load all symbols from libhengevm.a
+          -framework Foundation
+          -framework CoreFoundation
+          -framework Metal
+          -framework IOSurface
+          -framework QuartzCore
+          -framework CoreGraphics
+          -framework CoreText
     preBuildScripts:
       - name: Build the engine (ios-lib)
         script: |
