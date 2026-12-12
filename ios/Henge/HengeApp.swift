@@ -42,22 +42,22 @@ struct RootView: View {
                     .environment(\.colorScheme, .dark)
                     .transition(.opacity)
             }
-            .sheet(isPresented: $jit.showSetup) { JITSetupFlow() }
-            .task {
-                for _ in 0..<100 {
-                    guard !Task.isCancelled else { return }
-                    if JITBootstrap.shared.prewarmed || JITBootstrap.shared.isLive {
-                        jit.objectWillChange.send()
-                        return
-                    }
-                    if JITBootstrap.shared.debuggedFlag || JITBootstrap.shared.canGrantOwnJIT {
-                        JITBootstrap.shared.prewarm()
-                        jit.objectWillChange.send()
-                        return
-                    }
-                    do { try await Task.sleep(nanoseconds: 100_000_000) }
-                    catch { return }
+        }
+        .sheet(isPresented: $jit.showSetup) { JITSetupFlow() }
+        .task {
+            for _ in 0..<100 {
+                guard !Task.isCancelled else { return }
+                if JITBootstrap.shared.prewarmed || JITBootstrap.shared.isLive {
+                    jit.objectWillChange.send()
+                    return
                 }
+                if JITBootstrap.shared.debuggedFlag || JITBootstrap.shared.canGrantOwnJIT {
+                    JITBootstrap.shared.prewarm()
+                    jit.objectWillChange.send()
+                    return
+                }
+                do { try await Task.sleep(nanoseconds: 100_000_000) }
+                catch { return }
             }
         }
     }
