@@ -60,8 +60,10 @@ plutil -insert HengeBuildDate -string "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$SAPP/In
 
 # Sign everything ad hoc.
 sign() { codesign --force --sign - --timestamp=none "$@"; }
+set +o nomatch
 for fw in "$SAPP"/Frameworks/*.framework; do [ -d "$fw" ] && sign "$fw"; done
 for ex in "$SAPP"/PlugIns/*.appex; do [ -d "$ex" ] && sign "$ex"; done
+set -o nomatch
 sign --entitlements "$ENT" "$SAPP"
 
 # Verify every entitlement key embedded.
