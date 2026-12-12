@@ -5,7 +5,7 @@
 #include "host/vm.h"
 #include "host/disk.h"
 #include "machine.h"
-#include "devices/cfg.h"
+#include "cfg.h"
 #include "vmapple.h"
 
 #include <stdio.h>
