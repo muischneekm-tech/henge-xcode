@@ -46,10 +46,14 @@ targets:
           - "$(SRCROOT)/../core"
           - "$(SRCROOT)/../host"
           - "$(SRCROOT)/../devices"
+          - "$(SRCROOT)/../../core"
+          - "$(SRCROOT)/../../host"
+          - "$(SRCROOT)/../../devices"
         LIBRARY_SEARCH_PATHS:
           - "$(inherited)"
           - "$(SRCROOT)/../build/ios"
           - "$(SRCROOT)/deps/lib"
+          - "$(SRCROOT)/../../build/ios"
         OTHER_LDFLAGS:
           - "$(inherited)"
           # The engine (make ios-lib).
