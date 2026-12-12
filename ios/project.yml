@@ -43,11 +43,11 @@ targets:
           - "$(inherited)"
           - "@executable_path/Frameworks"
         HEADER_SEARCH_PATHS:
+          - "$(SRCROOT)/.."
           - "$(SRCROOT)/../core"
-          - "$(SRCROOT)/../host"
           - "$(SRCROOT)/../devices"
+          - "$(SRCROOT)/../../.."
           - "$(SRCROOT)/../../core"
-          - "$(SRCROOT)/../../host"
           - "$(SRCROOT)/../../devices"
         LIBRARY_SEARCH_PATHS:
           - "$(inherited)"
