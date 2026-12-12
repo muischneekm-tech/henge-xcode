@@ -25,8 +25,7 @@
 
 #define HENGE_EXPORT __attribute__((visibility("default")))
 
-static sig_t old_sigtrap, old_sigbus;
-static _Atomic bool jit_live = false;
+static struct sigaction old_sigtrap, old_sigbus;static _Atomic bool jit_live = false;
 static _Atomic bool mapjit_works_cached = false;
 static _Atomic int mapjit_works_result = -1; /* -1 unknown, 0 no, 1 yes */
 
