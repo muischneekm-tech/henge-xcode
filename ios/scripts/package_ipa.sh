@@ -12,6 +12,10 @@ ROOT="$(cd "$IOS/.." && pwd)"
 OUT="${HENGE_IPA_OUT:-$HOME/Desktop/Henge-Xcode.ipa}"
 
 [ -d "$IOS/deps" ] || mkdir -p "$IOS/deps"
+
+# Build the arm64 iOS static library (libhengevm.a) that the app links.
+make -C "$ROOT" ios-lib
+
 cd "$IOS"
 
 # Generate the Xcode project from project.yml.
@@ -30,7 +34,8 @@ xcodebuild -project Henge-Xcode.xcodeproj -scheme "Henge-Xcode" -configuration R
     -derivedDataPath "$DD" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
     build > "$DD.buildlog" 2>&1 || {
-    grep -E "error:|undefined|symbol|ld:|BUILD" "$DD.buildlog" | sort -u >&2
+    echo "==> xcodebuild failed; last 80 lines of build log:" >&2
+    tail -80 "$DD.buildlog" >&2
     echo "==> the build failed; nothing packaged" >&2
     exit 1
 }

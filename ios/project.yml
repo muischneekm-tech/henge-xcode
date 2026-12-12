@@ -55,7 +55,6 @@ targets:
           - "$(inherited)"
           - "$(SRCROOT)/../build/ios"
           - "$(SRCROOT)/deps/lib"
-          - "$(SRCROOT)/../../build/ios"
         OTHER_LDFLAGS:
           - "$(inherited)"
           # The engine (make ios-lib).
