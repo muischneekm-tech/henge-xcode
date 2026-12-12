@@ -11,8 +11,6 @@ IOS="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="$(cd "$IOS/.." && pwd)"
 OUT="${HENGE_IPA_OUT:-$HOME/Desktop/Henge-Xcode.ipa}"
 SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
-CC="xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0 -isysroot $SDK"
-SWIFTC="xcrun --sdk iphoneos swiftc -target arm64-apple-ios17.0 -sdk $SDK"
 
 BUILD="$IOS/build"
 APP="$BUILD/Henge-Xcode.app"
@@ -44,9 +42,10 @@ C_OBJS=()
 for src in "${C_SRCS[@]}"; do
   base="$(basename "${src%.*}")"
   case "$src" in
-    *.S)  $CC -c "$src" -o "$BUILD/$base.o" ;;
-    *.m)  $CC -fobjc-arc -c "$src" -o "$BUILD/$base.o" ;;
-    *)    $CC -std=c11 -Wall -Wextra -O2 -g \
+    *.S)  xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0 -isysroot "$SDK" -c "$src" -o "$BUILD/$base.o" ;;
+    *.m)  xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0 -isysroot "$SDK" -fobjc-arc -c "$src" -o "$BUILD/$base.o" ;;
+    *)    xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0 -isysroot "$SDK" \
+             -std=c11 -Wall -Wextra -O2 -g \
              -I"$ROOT/core" -I"$ROOT/host" -I"$ROOT/devices" \
              -c "$src" -o "$BUILD/$base.o" ;;
   esac
@@ -71,12 +70,13 @@ SWIFT_SRCS=(
   "$IOS/Henge/BootROM.swift"
   "$IOS/Henge/JITSetupFlow.swift"
 )
-$SWIFTC -emit-object -o "$BUILD/henge_swift.o" "${SWIFT_SRCS[@]}" \
+xcrun --sdk iphoneos swiftc -target arm64-apple-ios17.0 -sdk "$SDK" \
+  -emit-object -o "$BUILD/henge_swift.o" "${SWIFT_SRCS[@]}" \
   -import-objc-header "$IOS/Henge/HengeBridge.h" \
   -I"$ROOT/core" -I"$ROOT/host" -I"$ROOT/devices"
 
 echo "[build_ipa] linking executable (swiftc links Swift runtime automatically)..."
-$SWIFTC -target arm64-apple-ios17.0 -sdk $SDK \
+xcrun --sdk iphoneos swiftc -target arm64-apple-ios17.0 -sdk "$SDK" \
   -o "$MACO/Henge-Xcode" \
   "${C_OBJS[@]}" "$BUILD/henge_swift.o" \
   -framework Foundation -framework CoreFoundation -framework UIKit -framework SwiftUI \
