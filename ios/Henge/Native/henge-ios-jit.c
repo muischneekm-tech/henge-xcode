@@ -48,12 +48,13 @@ static void trap_guard(int sig, siginfo_t *info, void *ucontext) {
     (void)sig; (void)info;
     ucontext_t *uc = (ucontext_t *)ucontext;
 #if defined(__aarch64__)
-    /* On iOS ARM64, uc_mcontext is __darwin_mcontext64 which has __ss with
-       __gregs[] and __pc. StikDebug services the trap by allocating executable
-       pages and setting x0 = rx_addr. If no debugger is attached, x0 stays 0.
-       In both cases we skip the brk instruction (4 bytes) and resume. */
-    uc->uc_mcontext.__ss.__pc += 4;      /* skip the brk #0xf00d */
-    uc->uc_mcontext.__ss.__gregs[0] = 0; /* default: allocation failed */
+    /* On iOS ARM64, uc_mcontext is __darwin_mcontext64* with __ss being
+       __darwin_arm_thread_state64 which has __x[] and __pc. StikDebug services
+       the trap by allocating executable pages and setting x0 = rx_addr. If no
+       debugger is attached, x0 stays 0. In both cases we skip the brk (4 bytes)
+       and resume. */
+    uc->uc_mcontext->__ss.__pc += 4;     /* skip the brk #0xf00d */
+    uc->uc_mcontext->__ss.__x[0] = 0;    /* default: allocation failed */
 #endif
     jit_live = false;
 }
