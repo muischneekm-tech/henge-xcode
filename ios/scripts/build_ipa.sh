@@ -24,6 +24,8 @@ C_SRCS=(
   "$ROOT/core/dispatch.c" "$ROOT/core/mmu.c" "$ROOT/core/memop.c"
   "$ROOT/core/exception.c" "$ROOT/core/sysreg.c" "$ROOT/core/machine.c"
   "$ROOT/host/jit_region.c" "$ROOT/host/xcode-tl.c"
+  "$ROOT/host/enter.S"
+  "$IOS/Henge/Native/henge-ios-jit.c"
   "$ROOT/tl/loader/tl_loader.c" "$ROOT/tl/loader/tl_bundle.m" "$ROOT/tl/loader/tl_stubs.m" "$ROOT/tl/loader/tl_tlv.S"
   "$ROOT/tl/shim/xcode/xcode_shim.m"
   "$ROOT/macos_shim/personality.c" "$ROOT/macos_shim/codesign_stub.c" "$ROOT/macos_shim/xcodebuild_shim.m"
@@ -37,7 +39,7 @@ for src in "${C_SRCS[@]}"; do
              -I"$ROOT/core" -I"$ROOT/host" -I"$ROOT/devices" -I"$ROOT/tl/loader" -c "$src" -o "$BUILD/$base.o" ;;
     *)    xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0 -isysroot "$SDK" \
              -std=c11 -Wall -Wextra -O2 -g \
-             -I"$ROOT/core" -I"$ROOT/host" -I"$ROOT/devices" -I"$ROOT/tl/loader" -I"$ROOT/macos_shim" \
+             -I"$ROOT/core" -I"$ROOT/host" -I"$ROOT/devices" -I"$ROOT/tl/loader" -I"$ROOT/macos_shim" -I"$IOS/Henge/Native" \
              -c "$src" -o "$BUILD/$base.o" ;;
   esac
   C_OBJS+=("$BUILD/$base.o")
