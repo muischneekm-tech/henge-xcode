@@ -70,23 +70,23 @@ void henge_ios_jit_install_trap_handler(void) {
 
 static void *break_get_jit_mapping(size_t size) {
     void *rx = NULL;
+    register size_t sz asm("x0") = size;
     __asm__ volatile (
-        "mov x0, %1\n"    /* x0 = size */
-        "brk #0xf00d\n"   /* StikDebug catches this, allocates RX region */
-        "mov %0, x0\n"    /* x0 = rx address (or 0 on failure) */
+        "brk #0xf00d\n"    /* StikDebug catches this, allocates RX region */
+        "mov %0, x0\n"     /* x0 = rx address (or 0 on failure) */
         : "=r"(rx)
-        : "r"(size)
+        : "r"(sz)
         : "x0", "memory", "cc"
     );
     return rx;
 }
 
 static void break_jit_detach(void) {
+    register int op asm("x0") = 0;
     __asm__ volatile (
-        "mov x0, %0\n"
-        "brk #0xf00e\n"
+        "brk #0xf00e\n"   /* Tell StikDebug to detach */
         :
-        : "r"(0)
+        : "r"(op)
         : "x0", "memory"
     );
 }
@@ -142,11 +142,11 @@ HengeDualMapping henge_ios_jit_allocate(size_t bytes) {
     if (rx != NULL) {
         /* Create writable alias of the same physical pages via vm_remap */
         void *rw = NULL;
+        vm_prot_t cur_prot, max_prot;
         kern_return_t kr = vm_remap(mach_task_self(), (vm_address_t *)&rw,
                                     bytes, 0, VM_FLAGS_ANYWHERE,
                                     mach_task_self(), (vm_address_t)rx, FALSE,
-                                    VM_PROT_READ | VM_PROT_WRITE,
-                                    VM_PROT_READ | VM_PROT_WRITE);
+                                    &cur_prot, &max_prot, VM_INHERIT_COPY);
         if (kr == KERN_SUCCESS) {
             m.rw_addr = (uint8_t *)rw;   /* write code here */
             m.rx_addr = (uint8_t *)rx;   /* execute from here */
