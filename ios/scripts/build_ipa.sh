@@ -44,7 +44,8 @@ for src in "${C_SRCS[@]}"; do
   base="$(basename "${src%.*}")"
   case "$src" in
     *.S)  xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0 -isysroot "$SDK" -c "$src" -o "$BUILD/$base.o" ;;
-    *.m)  xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0 -isysroot "$SDK" -fobjc-arc -c "$src" -o "$BUILD/$base.o" ;;
+    *.m)  xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0 -isysroot "$SDK" -fobjc-arc \
+             -I"$ROOT/core" -I"$ROOT/host" -I"$ROOT/devices" -c "$src" -o "$BUILD/$base.o" ;;
     *)    xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0 -isysroot "$SDK" \
              -std=c11 -Wall -Wextra -O2 -g \
              -I"$ROOT/core" -I"$ROOT/host" -I"$ROOT/devices" \
