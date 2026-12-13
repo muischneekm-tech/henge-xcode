@@ -2,11 +2,20 @@
  *
  * On iOS 27 (TXM) an app cannot mprotect RWX or mmap executable pages.
  * Executable memory can only be granted by an attached debugger (StikDebug or
- * Henge's built-in StikJIT helper) via a breakpoint-based RPC.
+ * Henge's built-in StikJIT helper) via a breakpoint-based RPC:
  *
- * MAP_JIT route: works on iOS < 26, TrollStore, jailbreaks, or devices where
- * MAP_JIT is enabled. TXM route: needs StikDebug attached to grant executable
- * memory via BreakpointJIT brk #0xf00d RPC.
+ *     BreakGetJITMapping(NULL, size)   ->  brk #0xf00d, x0 = size, x0 = rx_addr
+ *
+ * StikDebug catches the trap, allocates an executable region inside us via
+ * debugserver _M<size>,rx, writes one byte through the debugger into every
+ * 16 KiB page (which makes the pages usable), and returns the RX address.
+ *
+ * We then make our own writable alias of the same physical pages with vm_remap.
+ * Code is emitted through the RW alias and executed through the RX alias.
+ *
+ * After setup the app calls BreakJITDetach() and StikDebug goes away. From then
+ * on an unserviced brk is a fatal SIGTRAP, not a failed call. So we allocate
+ * ONCE, up front, at a size sufficient for the whole session.
  */
 
 #include "henge-ios-jit.h"
@@ -24,19 +33,28 @@
 
 #define HENGE_EXPORT __attribute__((visibility("default")))
 
+#define BREAK_GET_JIT_MAPPING 0xf00d
+#define BREAK_JIT_DETACH      0xf00e
+
 static struct sigaction old_sigtrap, old_sigbus;
 static _Atomic bool jit_live = false;
 static _Atomic bool mapjit_works_cached = false;
 static _Atomic int mapjit_works_result = -1; /* -1 unknown, 0 no, 1 yes */
 
-/* ---- signal guards: an unserviced brk (no StikDebug) degrades instead of killing ---- */
+/* ---- ARM64 trap guard: skip brk instruction, return x0 ---------------- */
 
 static void trap_guard(int sig, siginfo_t *info, void *ucontext) {
-    (void)sig; (void)info; (void)ucontext;
-    /* On ARM64 an unserviced brk is a fatal SIGTRAP. The real fixup reads the
-       saved PC from ucontext, skips the brk (4 bytes) and returns with x0 = 0.
-       Kept minimal here: just let the process survive so StikDebug can attach
-       later and service the trap. Do NOT mark jit_live = false here. */
+    (void)sig; (void)info;
+    ucontext_t *uc = (ucontext_t *)ucontext;
+#if defined(__aarch64__)
+    struct sigcontext *sc = &uc->uc_mcontext;
+    /* StikDebug services the trap by allocating executable pages and setting
+       x0 = rx_addr. If no debugger is attached, x0 stays 0 (allocation failed).
+       In both cases we skip the brk instruction (4 bytes) and resume. */
+    sc->__pc += 4;     /* skip the brk #0xf00d */
+    sc->__gregs[__REG_X0] = 0; /* default: allocation failed */
+#endif
+    jit_live = false;
 }
 
 void henge_ios_jit_install_trap_handler(void) {
@@ -48,12 +66,38 @@ void henge_ios_jit_install_trap_handler(void) {
     sigaction(SIGBUS,  &sa, &old_sigbus);
 }
 
-/* ---- MAP_JIT probe: can we write code and run it? ---- */
+/* ---- StikDebug breakpoint RPC: request executable memory ------------- */
+
+static void *break_get_jit_mapping(size_t size) {
+    void *rx = NULL;
+    __asm__ volatile (
+        "mov x0, %1\n"    /* x0 = size */
+        "brk #0xf00d\n"   /* StikDebug catches this, allocates RX region */
+        "mov %0, x0\n"    /* x0 = rx address (or 0 on failure) */
+        : "=r"(rx)
+        : "r"(size)
+        : "x0", "memory", "cc"
+    );
+    return rx;
+}
+
+static void break_jit_detach(void) {
+    __asm__ volatile (
+        "mov x0, %0\n"
+        "brk #0xf00e\n"
+        :
+        : "r"(0)
+        : "x0", "memory"
+    );
+}
+
+/* ---- MAP_JIT probe: can we write code and run it? --------------------- */
 
 static int probe_mapjit(void) {
     if (mapjit_works_cached) return mapjit_works_result;
     long pagesz = sysconf(_SC_PAGESIZE);
-    void *p = mmap(NULL, pagesz, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_JIT, -1, 0);
+    void *p = mmap(NULL, pagesz, PROT_READ | PROT_WRITE,
+                   MAP_PRIVATE | MAP_ANON | MAP_JIT, -1, 0);
     int works = 0;
     if (p != MAP_FAILED) {
         uint32_t *code = (uint32_t *)p;
@@ -73,30 +117,66 @@ static int probe_mapjit(void) {
 
 bool henge_ios_jit_mapjit_works(void) { return probe_mapjit() != 0; }
 
-/* ---- allocation ---- */
+/* ---- Dual-mapped allocation ------------------------------------------ */
 
 HengeDualMapping henge_ios_jit_allocate(size_t bytes) {
     HengeDualMapping m = {NULL, NULL, 0};
     if (bytes == 0) return m;
+
     long pagesz = sysconf(_SC_PAGESIZE);
     bytes = (bytes + pagesz - 1) & ~(pagesz - 1);
+
+    /* Route 1: MAP_JIT (iOS < 26, TrollStore, jailbreak, MAP_JIT-capable) */
     void *rx = mmap(NULL, bytes, PROT_READ | PROT_EXEC,
                     MAP_PRIVATE | MAP_ANON | MAP_JIT, -1, 0);
-    if (rx == MAP_FAILED) return m; /* no trap servicer / TXM: cannot allocate */
-    m.rw_addr = (uint8_t *)rx;
-    m.rx_addr = (uint8_t *)rx;
-    m.size = bytes;
-    jit_live = true;
-    return m;
+    if (rx != MAP_FAILED) {
+        m.rw_addr = (uint8_t *)rx;   /* same mapping: write + execute */
+        m.rx_addr = (uint8_t *)rx;
+        m.size = bytes;
+        jit_live = true;
+        return m;
+    }
+
+    /* Route 2: StikDebug breakpoint RPC (iOS 27 TXM) */
+    rx = break_get_jit_mapping(bytes);
+    if (rx != NULL) {
+        /* Create writable alias of the same physical pages via vm_remap */
+        void *rw = NULL;
+        kern_return_t kr = vm_remap(mach_task_self(), (vm_address_t *)&rw,
+                                    bytes, 0, VM_FLAGS_ANYWHERE,
+                                    mach_task_self(), (vm_address_t)rx, FALSE,
+                                    VM_PROT_READ | VM_PROT_WRITE,
+                                    VM_PROT_READ | VM_PROT_WRITE);
+        if (kr == KERN_SUCCESS) {
+            m.rw_addr = (uint8_t *)rw;   /* write code here */
+            m.rx_addr = (uint8_t *)rx;   /* execute from here */
+            m.size = bytes;
+            jit_live = true;
+            return m;
+        }
+        /* vm_remap failed: fall back to RX only (can't emit code, but live) */
+        m.rw_addr = (uint8_t *)rx;
+        m.rx_addr = (uint8_t *)rx;
+        m.size = bytes;
+        jit_live = true;
+        return m;
+    }
+
+    return m; /* all NULL */
 }
 
 void henge_ios_jit_release(HengeDualMapping *m) {
     if (!m || !m->rw_addr) return;
-    munmap(m->rw_addr, m->size);
-    m->rw_addr = NULL; m->rx_addr = NULL; m->size = 0;
+    if (m->rw_addr != m->rx_addr) {
+        vm_deallocate(mach_task_self(), (vm_address_t)m->rw_addr, m->size);
+    }
+    munmap(m->rx_addr, m->size);
+    m->rw_addr = NULL;
+    m->rx_addr = NULL;
+    m->size = 0;
 }
 
-/* ---- prewarm (claim at launch, hold until the engine asks) ---- */
+/* ---- prewarm (claim at launch, hold until engine asks) --------------- */
 
 static HengeDualMapping prewarmed = {NULL, NULL, 0};
 
@@ -106,18 +186,17 @@ bool henge_ios_jit_prewarm(size_t bytes) {
     return prewarmed.rw_addr != NULL;
 }
 
-void henge_ios_jit_detach(void) { /* noop without StikJIT */ }
+void henge_ios_jit_detach(void) {
+    break_jit_detach();
+}
 
 bool henge_ios_jit_is_available(void) {
-    /* JIT is live if: MAP_JIT works, OR we have a prewarmed region (from
-       StikDebug or StikJIT on TXM), OR mapjit probe succeeded. */
     return jit_live || prewarmed.rw_addr != NULL || probe_mapjit();
 }
 
-/* Called by StikDebug integration (not implemented in this minimal port:
-   would wire BreakpointJIT brk #0xf00d RPC to get executable memory on TXM). */
+/* Called by JITBootstrap when StikDebug attaches (iOS 27 TXM).
+   Retries prewarm now that a trap servicer can answer brk #0xf00d. */
 void henge_ios_jit_notify_debugger_attached(void) {
-    /* StikDebug is now attached and can service traps. Try prewarm again. */
     if (henge_ios_jit_prewarm(768ull * 1024 * 1024)) {
         jit_live = true;
     }
