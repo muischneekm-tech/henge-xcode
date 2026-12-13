@@ -7,10 +7,14 @@
 #include "personality.h"
 #include "codesign_stub.h"
 #include "xcodebuild_shim.h"
+#include "../tl/shim/xcode/xcode_shim.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+
+extern char **environ;
 
 static TlHost host;
 
