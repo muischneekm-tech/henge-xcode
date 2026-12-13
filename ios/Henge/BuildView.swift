@@ -72,13 +72,32 @@ struct BuildView: View {
         args.append("-mmacosx-version-min=15.0")
 
         // Call into the TL: load clang Mach-O and run main with args
-        // This goes through host/xcode-tl.c which uses tl_load + tl_run_main
-        result += "invoking: \(args.joined(separator: " "))\n"
+        // This goes through host/xcode-tl.c's henge_tl_run_tool()
+        var args = ["clang"]
+        switch project.kind {
+        case .singleFile:
+            args.append(project.url.path)
+            args.append("-o")
+            args.append("\(project.url.deletingPathExtension().path)_out")
+        case .folder:
+            let contents = (try? FileManager.default.contentsOfDirectory(at: project.url,
+                includingPropertiesForKeys: nil)) ?? []
+            for f in contents where ["c", "cpp", "m", "mm", "swift"].contains(f.pathExtension.lowercased()) {
+                args.append(f.path)
+            }
+            args.append("-o")
+            args.append("\(project.url.path)/build_out")
+        }
 
-        // For now this is a stub — the actual TL clang invocation
-        // is wired through host/xcode-tl.c's tl_load + tl_run_main
-        result += "\n[stub] TL clang invocation not yet connected to host/xcode-tl.c\n"
-        result += "Wire tl_load(\"clang\") + tl_run_main() to actually compile.\n"
+        args.append("-arch")
+        args.append("arm64")
+        args.append("-mmacosx-version-min=15.0")
+
+        let cArgs = args.map { strdup($0) }
+        defer { cArgs.forEach { free($0) } }
+
+        let rc = henge_tl_run_tool("clang", cArgs.count, cArgs)
+        result += "exit code: \(rc)\n"
 
         return result
     }
