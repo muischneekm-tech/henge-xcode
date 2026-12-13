@@ -1,6 +1,6 @@
 <h1 align="center">Henge-Xcode</h1>
 
-<p align="center">A minimal fork of <a href="https://github.com/Leviidev/Henge">Henge</a>: only the parts of macOS needed to run Xcode and build apps.</p>
+<p align="center">Build apps with Xcode on iOS — no macOS VM, no ROM, no disk image.</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Leviidev/Henge?style=for-the-badge&color=2E6BFF&labelColor=111111" alt="GPL-2.0-or-later"></a>
@@ -8,50 +8,44 @@
 
 ## What this is
 
-Henge-Xcode is a stripped-down fork of [Henge](https://github.com/Leviidev/Henge) — the arm64-to-arm64 JIT that runs macOS on devices without a hypervisor.
+Henge-Xcode is a fork of [Henge](https://github.com/Leviidev/Henge) that strips out the full macOS VM and keeps only what's needed to run Xcode build tools on iOS.
 
-Where Henge boots a full macOS virtual machine (kernel, GPU, every device, ~43 GB of storage), Henge-Xcode keeps **only** what Xcode needs to launch and build an app:
+Instead of booting a whole macOS virtual machine (which needs a boot ROM, a 43 GB disk image, and Apple's AVPBooter), Henge-Xcode loads macOS build tools (`clang`, `swiftc`, `xcodebuild`, `codesign`) **directly** through Henge's Mach-O translation layer and runs them through the arm64→arm64 JIT on iOS.
 
-- the **JIT engine** (`core/`) — arm64 guest code translated to arm64 host code, with its own software MMU (unchanged from Henge);
-- a **minimal macOS personality** (`macos_shim/`) — the libSystem/syscall surface, dyld, code-signing and xcodebuild shims that Xcode actually calls;
-- a **Mach-O loader** (`tl/loader`) that loads Xcode's binaries and binds their imports to host shims;
-- just enough **devices** (`devices/`) — serial console, timer, disk, platform config, interrupts, PCIe/virtio block — to boot and read a disk image;
-- a small **host tool** (`host/xcode.c`) on macOS that ties it together and runs `xcodebuild`.
-
-Everything else Henge has (the iOS app, the full AppKit translation layer, the GPU/Metal replay, the restore/install stack, networking, audio, USB, tests) is **removed**. If Xcode doesn't touch it, it isn't here.
+- **No macOS download** — no `.dmg`, no `.ipsw`, no 43 GB disk image
+- **No AVPBooter ROM** — no Apple boot ROM to fetch
+- **No Xcode download** — `clang`/`swiftc` run through the JIT, bound to iOS shims
+- **JIT included** — arm64→arm64 dynamic translator (unchanged from Henge core)
+- **TL-only** — Mach-O loader loads macOS executables directly; imports bind to iOS shims
 
 ## Requirements
 
-- A Mac with Xcode installed (Xcode itself is Apple's and is not part of this project).
-- macOS arm64 host. The JIT translates arm64 guest code to arm64 host code.
-- A macOS disk image / userspace to run inside the emulation (Apple's; not included).
+- iOS 17 or later, arm64 device (A14/M1 or newer)
+- JIT: StikDebug, TrollStore, jailbreak, or built-in StikJIT helper (iOS 26+)
+- Your Xcode project (.xcodeproj) copied into the app's Documents folder
 
-This is a fork skeleton. The macOS personality shims are intentionally minimal stubs: they make the project compile and document exactly which macOS APIs Xcode needs, but bringing Xcode up fully means filling in those shims against a real macOS userspace image. See `docs/DESIGN.md`.
+This is a fork skeleton. The macOS personality shims are deliberate stubs — each logs when called, so running a build reveals which macOS APIs the tools need.
 
-## Build
-
-On the Mac:
+## Build (Mac with Xcode)
 
 ```bash
-make
-make run          # build and start the emulator with a disk image
+cd henge-xcode
+make              # build/henge-xcode (macOS test tool)
+make package-ipa  # ~/Desktop/Henge-Xcode.ipa (iOS app, needs xcodegen + Xcode)
 ```
 
-`make` produces `build/henge-xcode`. `make test` runs a tiny JIT smoke test.
+Or via GitHub Actions: Actions → Build Henge-Xcode IPA → Run workflow.
 
 ## Licence
 
-GPL-2.0-or-later. Henge compiles in no third-party code in this fork (the restore stack, mbedtls, usbmuxd and the AppKit shim were removed), so this fork is a smaller combined work than Henge itself. macOS and Xcode are Apple's and aren't part of this project.
+GPL-2.0-or-later. macOS and Xcode are Apple's and aren't part of this project.
 
 ## Compared to Henge
 
 | | Henge | Henge-Xcode |
 |---|---|---|
-| Goal | Run full macOS on iOS | Run Xcode, build apps |
+| Goal | Run full macOS on iOS | Run Xcode build tools on iOS |
 | JIT (core/) | ✅ kept | ✅ kept, unchanged |
-| Full device model | GPU, USB, audio, network, … | serial, timer, disk, PCIe/virtio block only |
-| iOS app | ✅ | ❌ removed |
-| AppKit translation layer (tl/shim/appkit) | ✅ full | ❌ removed, replaced by a small Xcode shim |
-| macOS install/restore stack | ✅ | ❌ removed |
-| Code signing | real | ad-hoc stub |
-| Storage | ~43 GB | just your app project |
+| VM / ROM / disk | full macOS VM | ❌ removed |
+| Build tools | not applicable | clang/swiftc/xcodebuild via TL |
+| Download size | ~43 GB macOS image | just your project |

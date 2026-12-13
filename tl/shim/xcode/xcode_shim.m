@@ -6,8 +6,6 @@
 #include <unistd.h>
 #include <sys/wait.h>
 
-/* Tiny Foundation/AppKit subset for Xcode's build tools. */
-
 /* Launch a process from inside the guest (posix_spawn). */
 int xcode_spawn(const char *path, int argc, const char **argv, const char **envp) {
     fprintf(stderr, "[henge-xcode xcode-shim] spawn %s", path ? path : "(null)");
@@ -26,7 +24,6 @@ int xcode_spawn(const char *path, int argc, const char **argv, const char **envp
     return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
-/* Log a line from inside the guest. */
 void xcode_log(const char *line) {
     fprintf(stderr, "[guest] %s\n", line ? line : "(null)");
 }

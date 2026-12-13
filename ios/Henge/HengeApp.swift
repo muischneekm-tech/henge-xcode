@@ -6,61 +6,68 @@ struct HengeXcodeApp: App {
 
     init() {
         HengeLog.start()
-        HengeLog.log("app", "Henge-Xcode: macOS emulator for building apps with Xcode")
+        HengeLog.log("app", "Henge-Xcode: build apps with Xcode on iOS")
         JITBootstrap.shared.installTrapGuard()
-        Machines.shared.collectImports()
+        Projects.shared.collectProjects()
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            ContentView()
         }
     }
 }
 
-struct RootView: View {
-    @ObservedObject private var machines = Machines.shared
+struct ContentView: View {
+    @ObservedObject private var projects = Projects.shared
     @ObservedObject private var jit = JITCoordinator.shared
-    @State private var running: VirtualMac?
-    @State private var tab = Tab.macs
+    @State private var selected: Project?
+    @State private var showingBuild = false
 
     var body: some View {
-        ZStack {
-            TabView(selection: $tab) {
-                HomeView(running: $running, tab: $tab)
-                    .tabItem { Label("Macs", systemImage: "macwindow") }
-                    .tag(Tab.macs)
-                BuildView()
-                    .tabItem { Label("Build", systemImage: "hammer") }
-                    .tag(Tab.build)
-                SettingsView()
-                    .tabItem { Label("Settings", systemImage: "gear") }
-                    .tag(Tab.settings)
-            }
-            if let running {
-                SessionView(mac: running) { self.running = nil }
-                    .environment(\.colorScheme, .dark)
-                    .transition(.opacity)
-            }
-        }
-        .sheet(isPresented: $jit.showSetup) { JITSetupFlow() }
-        .task {
-            for _ in 0..<100 {
-                guard !Task.isCancelled else { return }
-                if JITBootstrap.shared.prewarmed || JITBootstrap.shared.isLive {
-                    jit.objectWillChange.send()
-                    return
+        NavigationStack {
+            List {
+                Section("Projects") {
+                    if projects.items.isEmpty {
+                        Text("No Xcode projects found. Add one below.")
+                            .foregroundColor(.secondary)
+                    } else {
+                        ForEach(projects.items) { project in
+                            Button {
+                                selected = project
+                                showingBuild = true
+                            } label: {
+                                HStack {
+                                    Image(systemName: "xcode.icon")
+                                    Text(project.name)
+                                    Spacer()
+                                    Text(project.path.lastPathComponent)
+                                        .foregroundColor(.secondary)
+                                        .font(.caption)
+                                }
+                            }
+                        }
+                    }
                 }
-                if JITBootstrap.shared.debuggedFlag || JITBootstrap.shared.canGrantOwnJIT {
-                    JITBootstrap.shared.prewarm()
-                    jit.objectWillChange.send()
-                    return
+                Section("Add Project") {
+                    Button("Select Xcode Project (.xcodeproj)") {
+                        // Document picker would go here
+                    }
+                    .disabled(true) // document picker needs entitlements
                 }
-                do { try await Task.sleep(nanoseconds: 100_000_000) }
-                catch { return }
+                Section("JIT") {
+                    HStack { Text("Live"); Spacer(); Text(jit.isLive ? "yes" : "no").foregroundColor(jit.isLive ? .green : .red) }
+                    HStack { Text("Prewarmed"); Spacer(); Text(jit.prewarmed ? "yes" : "no") }
+                    Button("Prewarm JIT") { JITBootstrap.shared.prewarm() }
+                        .disabled(jit.prewarmed)
+                }
+            }
+            .navigationTitle("Henge-Xcode")
+            .sheet(isPresented: $showingBuild) {
+                if let selected = selected {
+                    BuildView(project: selected)
+                }
             }
         }
     }
 }
-
-enum Tab: Hashable { case macs, build, settings }

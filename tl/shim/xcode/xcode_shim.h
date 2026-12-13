@@ -3,19 +3,10 @@
 
 #include <stddef.h>
 
-/* A tiny Foundation/AppKit subset that Xcode's build tools actually use,
-   answered by the host instead of by a real macOS framework.
-   
-   Henge's full tl/shim/appkit was removed because it exists to draw Mac
-   windows on iOS. Building an app needs almost none of it; what remains is
-   process launch, logging and a handful of Foundation primitives.
-*/
+/* Minimal Foundation/AppKit subset for Xcode's build tools, answered by the
+   host iOS instead of real macOS frameworks. */
 
-/* Launch a process from inside the guest (posix_spawn). `path`, `argv` and
-   `envp` are guest-virtual pointers. Returns the child pid or -1. */
 int xcode_spawn(const char *path, int argc, const char **argv, const char **envp);
-
-/* Log a line from inside the guest to the host console. */
 void xcode_log(const char *line);
 
 #endif

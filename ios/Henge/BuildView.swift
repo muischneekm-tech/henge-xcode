@@ -1,40 +1,36 @@
 import SwiftUI
 
-/// The Build tab: run xcodebuild inside the booted macOS and stream output.
+/// Build view: run xcodebuild inside the TL-emulated macOS and stream output.
 struct BuildView: View {
-    @State private var command = "xcodebuild -project MyApp.xcodeproj -scheme MyApp -configuration Debug"
+    let project: Project
     @State private var output = ""
-    @State private var isRunning = false
+    @State private var isBuilding = false
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                TextEditor(text: $command)
+                TextEditor(text: $output)
                     .font(.system(.body, design: .monospaced))
                     .padding(8)
-                    .frame(maxHeight: 80)
-                Button {
-                    isRunning = true
-                    output = "running: \(command)\n"
-                    // The real implementation sends this to the guest's xcodebuild
-                    // via henge_tl.c / a host pipe and streams output back.
-                    DispatchQueue.global().asyncAfter(deadline: .now() + 1) {
-                        output += "\n[stub] xcodebuild inside macOS is not yet wired.\n"
-                        output += "Fill in BuildView to send the command into the guest and stream its output.\n"
-                        isRunning = false
+                    .frame(maxHeight: .infinity)
+                HStack {
+                    Button("Build") {
+                        isBuilding = true
+                        output = "building \(project.name)...\n"
+                        DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) {
+                            output += "\n[stub] xcodebuild via TL is being wired up.\n"
+                            output += "This will load clang/swiftc through the JIT translation layer.\n"
+                            isBuilding = false
+                        }
                     }
-                } label: {
-                    Text("Run in macOS").frame(maxWidth: .infinity)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isBuilding)
+                    Button("Cancel") { }
+                    .disabled(true)
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(isRunning)
-                ScrollView {
-                    Text(output).font(.system(.body, design: .monospaced))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding()
-                }
+                .padding()
             }
-            .navigationTitle("Xcode Build")
+            .navigationTitle("Build: \(project.name)")
         }
     }
 }

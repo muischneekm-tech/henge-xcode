@@ -1,7 +1,5 @@
 import Foundation
 
-/// A small log that also writes to Documents/henge.log so the engine's stderr
-/// (translated guest code, JIT events) survives a crash.
 final class HengeLog {
     static let shared = HengeLog()
     private let file: FileHandle?
@@ -16,8 +14,6 @@ final class HengeLog {
         } else {
             self.file = nil
         }
-        // Also mirror the C side's stderr.
-        setvbuf(stderr, nil, _IONBF, 0)
     }
 
     static func start() { _ = shared }

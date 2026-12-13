@@ -1,6 +1,5 @@
 import Foundation
 
-/// Reads the app's entitlements (increased memory, extended addressing).
 final class Entitlements {
     static let shared = Entitlements()
     let increasedMemory: Bool
