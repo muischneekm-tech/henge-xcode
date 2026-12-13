@@ -6,13 +6,14 @@ struct HomeView: View {
     @ObservedObject private var jit = JITCoordinator.shared
     @State private var selected: Project?
     @State private var showingBuild = false
+    @State private var showingImport = false
 
     var body: some View {
         NavigationStack {
             List {
                 Section("Source projects") {
                     if projects.items.isEmpty {
-                        Text("No source files found. Drop .c, .cpp, .m, .mm, or .swift files into the app's Documents folder (via Files).")
+                        Text("No source files found. Tap “Import” to add .c, .cpp, .m, .mm, or .swift files from anywhere on your device.")
                             .foregroundColor(.secondary)
                     } else {
                         ForEach(projects.items) { project in
@@ -28,6 +29,22 @@ struct HomeView: View {
                                     Text(project.state).foregroundColor(.secondary).font(.caption)
                                 }
                             }
+                        }
+                    }
+                }
+                Section("Import") {
+                    Button {
+                        showingImport = true
+                    } label: {
+                        HStack {
+                            Image(systemName: "arrow.down.doc")
+                            Text("Import source file")
+                        }
+                    }
+                    .sheet(isPresented: $showingImport) {
+                        ImportButton { urls in
+                            Projects.shared.importFiles(urls)
+                            showingImport = false
                         }
                     }
                 }

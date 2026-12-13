@@ -55,6 +55,7 @@ SWIFT_SRCS=(
   "$IOS/Henge/Project.swift"
   "$IOS/Henge/Projects.swift"
   "$IOS/Henge/JITBootstrap.swift"
+  "$IOS/Henge/DocumentPicker.swift"
   "$IOS/Henge/JITCoordinator.swift"
   "$IOS/Henge/HengeLog.swift"
   "$IOS/Henge/Entitlements.swift"
