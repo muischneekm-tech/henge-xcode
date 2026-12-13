@@ -14,11 +14,9 @@ SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
 
 BUILD="$IOS/build"
 APP="$BUILD/Henge-Xcode.app"
-MACO="$APP/Contents/MacOS"
-RESOURCES="$APP/Contents/Resources"
 
 rm -rf "$BUILD"
-mkdir -p "$MACO" "$RESOURCES"
+mkdir -p "$APP"
 
 echo "[build_ipa] compiling C engine sources..."
 C_SRCS=(
@@ -73,7 +71,7 @@ SWIFT_SRCS=(
   "$IOS/Henge/JITSetupFlow.swift"
 )
 xcrun --sdk iphoneos swiftc -target arm64-apple-ios17.0 -sdk "$SDK" \
-  -o "$MACO/Henge-Xcode" \
+  -o "$APP/Henge-Xcode" \
   "${C_OBJS[@]}" "${SWIFT_SRCS[@]}" \
   -import-objc-header "$IOS/Henge/HengeBridge.h" \
   -I"$ROOT/core" -I"$ROOT/host" -I"$ROOT/devices" \
@@ -82,12 +80,12 @@ xcrun --sdk iphoneos swiftc -target arm64-apple-ios17.0 -sdk "$SDK" \
   -framework CoreText -lz -lcompression
 
 echo "[build_ipa] copying Info.plist and entitlements..."
-cp "$IOS/Henge/Info.plist" "$RESOURCES/Info.plist"
-cp "$ROOT/Henge.entitlements" "$RESOURCES/Entitlements.plist"
+cp "$IOS/Henge/Info.plist" "$APP/Info.plist"
+cp "$ROOT/Henge.entitlements" "$APP/Entitlements.plist"
 
 echo "[build_ipa] codesigning..."
 codesign --force --sign - --timestamp=none \
-  --entitlements "$ROOT/Henge.entitlements" "$MACO/Henge-Xcode"
+  --entitlements "$ROOT/Henge.entitlements" "$APP/Henge-Xcode"
 
 echo "[build_ipa] packaging IPA..."
 STAGE="$(mktemp -d "$BUILD/stage.XXXXXX")"
