@@ -42,7 +42,7 @@ for src in "${C_SRCS[@]}"; do
              -I"$ROOT/core" -I"$ROOT/host" -I"$ROOT/devices" -I"$ROOT/tl/loader" -c "$src" -o "$BUILD/$base.o" ;;
     *)    xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0 -isysroot "$SDK" \
              -std=c11 -Wall -Wextra -O2 -g \
-             -I"$ROOT/core" -I"$ROOT/host" -I"$ROOT/devices" -I"$ROOT/tl/loader" \
+             -I"$ROOT/core" -I"$ROOT/host" -I"$ROOT/devices" -I"$ROOT/tl/loader" -I"$ROOT/macos_shim" \
              -c "$src" -o "$BUILD/$base.o" ;;
   esac
   C_OBJS+=("$BUILD/$base.o")
@@ -66,7 +66,7 @@ xcrun --sdk iphoneos swiftc -target arm64-apple-ios17.0 -sdk "$SDK" \
   -o "$APP/Henge-Xcode" \
   "${C_OBJS[@]}" "${SWIFT_SRCS[@]}" \
   -import-objc-header "$IOS/Henge/HengeBridge.h" \
-  -I"$ROOT/core" -I"$ROOT/host" -I"$ROOT/devices" -I"$ROOT/tl/loader" \
+  -I"$ROOT/core" -I"$ROOT/host" -I"$ROOT/devices" -I"$ROOT/tl/loader" -I"$ROOT/macos_shim" \
   -framework Foundation -framework CoreFoundation -framework UIKit -framework SwiftUI \
   -framework Metal -framework IOSurface -framework QuartzCore -framework CoreGraphics \
   -framework CoreText -lz -lcompression -lobjc
