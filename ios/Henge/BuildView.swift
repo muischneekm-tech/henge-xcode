@@ -69,9 +69,10 @@ struct BuildView: View {
 
         var cArgs = args.map { strdup($0) }
         let argCount = Int32(cArgs.count)
+        let count = cArgs.count
         let rc: Int32 = cArgs.withUnsafeMutableBufferPointer { buffer in
             guard let base = buffer.baseAddress else { return -1 }
-            return base.withMemoryRebound(to: UnsafePointer<CChar>?.self, capacity: argCount) { ptr in
+            return base.withMemoryRebound(to: UnsafePointer<CChar>?.self, capacity: count) { ptr in
                 henge_tl_run_tool("clang", argCount, ptr)
             }
         }
