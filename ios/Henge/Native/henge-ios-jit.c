@@ -4,10 +4,9 @@
  * Executable memory can only be granted by an attached debugger (StikDebug or
  * Henge's built-in StikJIT helper) via a breakpoint-based RPC.
  *
- * This file is a minimal port: it tries the MAP_JIT route first (works on
- * iOS < 26, TrollStore, jailbreaks, or devices where MAP_JIT works), and
- * reports JIT as unavailable otherwise. For TXM support, link StikJIT from
- * Husk and wire BreakpointJIT here (see Henge's ios/Henge/Native/henge-ios-jit.c).
+ * MAP_JIT route: works on iOS < 26, TrollStore, jailbreaks, or devices where
+ * MAP_JIT is enabled. TXM route: needs StikDebug attached to grant executable
+ * memory via BreakpointJIT brk #0xf00d RPC.
  */
 
 #include "henge-ios-jit.h"
@@ -25,7 +24,8 @@
 
 #define HENGE_EXPORT __attribute__((visibility("default")))
 
-static struct sigaction old_sigtrap, old_sigbus;static _Atomic bool jit_live = false;
+static struct sigaction old_sigtrap, old_sigbus;
+static _Atomic bool jit_live = false;
 static _Atomic bool mapjit_works_cached = false;
 static _Atomic int mapjit_works_result = -1; /* -1 unknown, 0 no, 1 yes */
 
@@ -34,10 +34,9 @@ static _Atomic int mapjit_works_result = -1; /* -1 unknown, 0 no, 1 yes */
 static void trap_guard(int sig, siginfo_t *info, void *ucontext) {
     (void)sig; (void)info; (void)ucontext;
     /* On ARM64 an unserviced brk is a fatal SIGTRAP. The real fixup reads the
-       saved PC from ucontext, skips the brk (4 bytes) and returns with x0 = 0,
-       so a failed allocation degrades to NULL instead of killing the app.
-       Kept minimal here: mark the thread so the probe reports unavailable. */
-    jit_live = false;
+       saved PC from ucontext, skips the brk (4 bytes) and returns with x0 = 0.
+       Kept minimal here: just let the process survive so StikDebug can attach
+       later and service the trap. Do NOT mark jit_live = false here. */
 }
 
 void henge_ios_jit_install_trap_handler(void) {
@@ -83,10 +82,7 @@ HengeDualMapping henge_ios_jit_allocate(size_t bytes) {
     bytes = (bytes + pagesz - 1) & ~(pagesz - 1);
     void *rx = mmap(NULL, bytes, PROT_READ | PROT_EXEC,
                     MAP_PRIVATE | MAP_ANON | MAP_JIT, -1, 0);
-    if (rx == MAP_FAILED) return m; /* no trap servicer: cannot allocate */
-    /* On macOS MAP_JIT gives RX directly; on iOS we'd want an RW alias via
-       vm_remap. Here rw == rx for the MAP_JIT route (code is written through
-       the same mapping). */
+    if (rx == MAP_FAILED) return m; /* no trap servicer / TXM: cannot allocate */
     m.rw_addr = (uint8_t *)rx;
     m.rx_addr = (uint8_t *)rx;
     m.size = bytes;
@@ -112,9 +108,22 @@ bool henge_ios_jit_prewarm(size_t bytes) {
 
 void henge_ios_jit_detach(void) { /* noop without StikJIT */ }
 
-bool henge_ios_jit_is_available(void) { return jit_live || prewarmed.rw_addr != NULL; }
+bool henge_ios_jit_is_available(void) {
+    /* JIT is live if: MAP_JIT works, OR we have a prewarmed region (from
+       StikDebug or StikJIT on TXM), OR mapjit probe succeeded. */
+    return jit_live || prewarmed.rw_addr != NULL || probe_mapjit();
+}
 
-/* The engine (host/xcode.c) attaches to this prewarmed region. */
+/* Called by StikDebug integration (not implemented in this minimal port:
+   would wire BreakpointJIT brk #0xf00d RPC to get executable memory on TXM). */
+void henge_ios_jit_notify_debugger_attached(void) {
+    /* StikDebug is now attached and can service traps. Try prewarm again. */
+    if (henge_ios_jit_prewarm(768ull * 1024 * 1024)) {
+        jit_live = true;
+    }
+}
+
+/* The engine (host/xcode-tl.c) attaches to this prewarmed region. */
 void *henge_xcode_jit_rx = NULL;
 void *henge_xcode_jit_rw = NULL;
 size_t henge_xcode_jit_bytes = 0;

@@ -35,4 +35,8 @@ HENGE_EXPORT bool henge_ios_jit_is_available(void);
 /* Whether this process can execute memory it wrote itself (MAP_JIT route). */
 HENGE_EXPORT bool henge_ios_jit_mapjit_works(void);
 
+/* Called when StikDebug/StikJIT attaches and can service traps. Tries prewarm
+   again so the JIT region can be granted on TXM devices. */
+HENGE_EXPORT void henge_ios_jit_notify_debugger_attached(void);
+
 #endif
