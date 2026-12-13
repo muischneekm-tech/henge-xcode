@@ -1,7 +1,11 @@
 /* Henge-Xcode: TL-only entry point. Loads macOS build tools (clang, swiftc,
    xcodebuild, codesign) directly through the Mach-O translation layer and runs
    them on iOS through the JIT. No VM, no ROM, no disk image — just the build
-   tools you already have. */
+   tools you already have.
+   
+   Called from Swift via the bridging header (Henge/HengeBridge.h).
+   No main() here — HengeApp.swift's @main is the iOS app entry point.
+ */
 
 #include "tl_loader.h"
 #include "personality.h"
@@ -21,6 +25,7 @@ static TlHost host;
 static const char *map_install_name(const char *install_name,
                                     char *buf, size_t len) {
     /* Map macOS framework install names to iOS equivalents or shims */
+    (void)install_name;
     if (strstr(install_name, "AppKit") ||
         strstr(install_name, "Carbon")) {
         return NULL; /* answered by shims */
@@ -38,6 +43,7 @@ static const char *map_install_name(const char *install_name,
 
 static void *shim_lookup(const char *install_name, const char *symbol) {
     /* Answer symbols from our shim layer first */
+    (void)install_name;
     if (strcmp(symbol, "xcode_spawn") == 0) return (void *)xcode_spawn;
     if (strcmp(symbol, "xcode_log") == 0) return (void *)xcode_log;
     if (strcmp(symbol, "codesign_stub_sign") == 0) return (void *)codesign_stub_sign;
@@ -45,13 +51,9 @@ static void *shim_lookup(const char *install_name, const char *symbol) {
     return NULL;
 }
 
-int main(int argc, char **argv) {
-    if (argc < 2) {
-        fprintf(stderr,
-                "usage: henge-xcode <clang|swiftc|xcodebuild|codesign> [args...]\n");
-        return 2;
-    }
-
+/* Load a macOS Mach-O executable and run its main with args.
+   Returns the tool's exit code, or -1 on failure. */
+int henge_tl_run_tool(const char *tool_path, int argc, const char **argv) {
     personality_init();
 
     /* Configure the TL host */
@@ -64,19 +66,19 @@ int main(int argc, char **argv) {
 
     /* Load the requested macOS tool */
     char err[512];
-    TlImage *image = tl_load(&host, argv[1], err, sizeof err);
+    TlImage *image = tl_load(&host, tool_path, err, sizeof err);
     if (!image) {
-        fprintf(stderr, "henge-xcode: cannot load %s: %s\n", argv[1], err);
+        fprintf(stderr, "henge-xcode: cannot load %s: %s\n", tool_path, err);
         return 1;
     }
 
-    /* Run the tool's main with remaining arguments */
-    const char **new_argv = malloc(sizeof(char *) * (argc - 1 + 1));
-    new_argv[0] = argv[1];
-    for (int i = 2; i < argc; i++) new_argv[i - 1] = argv[i];
-    new_argv[argc - 1] = NULL;
+    /* Build argv with tool name as argv[0] */
+    const char **new_argv = malloc(sizeof(char *) * (argc + 1));
+    new_argv[0] = tool_path;
+    for (int i = 0; i < argc; i++) new_argv[i + 1] = argv[i];
+    new_argv[argc + 1] = NULL;
 
-    int rc = tl_run_main(image, argc - 1, new_argv, (const char **)environ);
+    int rc = tl_run_main(image, argc + 1, new_argv, (const char **)environ);
     free(new_argv);
 
     return rc;
