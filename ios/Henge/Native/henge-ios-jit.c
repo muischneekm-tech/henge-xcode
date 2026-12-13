@@ -21,6 +21,7 @@
 #include "henge-ios-jit.h"
 
 #include <mach/mach.h>
+#include <mach/machine.h>
 #include <mach/vm_map.h>
 #include <signal.h>
 #include <stdbool.h>
@@ -47,12 +48,12 @@ static void trap_guard(int sig, siginfo_t *info, void *ucontext) {
     (void)sig; (void)info;
     ucontext_t *uc = (ucontext_t *)ucontext;
 #if defined(__aarch64__)
-    struct sigcontext *sc = &uc->uc_mcontext;
-    /* StikDebug services the trap by allocating executable pages and setting
-       x0 = rx_addr. If no debugger is attached, x0 stays 0 (allocation failed).
+    /* On iOS ARM64, uc_mcontext is __darwin_mcontext64 which has __ss with
+       __gregs[] and __pc. StikDebug services the trap by allocating executable
+       pages and setting x0 = rx_addr. If no debugger is attached, x0 stays 0.
        In both cases we skip the brk instruction (4 bytes) and resume. */
-    sc->__pc += 4;     /* skip the brk #0xf00d */
-    sc->__gregs[__REG_X0] = 0; /* default: allocation failed */
+    uc->uc_mcontext.__ss.__pc += 4;      /* skip the brk #0xf00d */
+    uc->uc_mcontext.__ss.__gregs[0] = 0; /* default: allocation failed */
 #endif
     jit_live = false;
 }
@@ -70,10 +71,11 @@ void henge_ios_jit_install_trap_handler(void) {
 
 static void *break_get_jit_mapping(size_t size) {
     void *rx = NULL;
-    register size_t sz asm("x0") = size;
+    size_t sz = size;
     __asm__ volatile (
-        "brk #0xf00d\n"    /* StikDebug catches this, allocates RX region */
-        "mov %0, x0\n"     /* x0 = rx address (or 0 on failure) */
+        "mov x0, %1\n"    /* x0 = size */
+        "brk #0xf00d\n"   /* StikDebug catches this, allocates RX region */
+        "mov x0, %0\n"    /* x0 -> rx address (or 0 on failure) */
         : "=r"(rx)
         : "r"(sz)
         : "x0", "memory", "cc"
@@ -82,7 +84,7 @@ static void *break_get_jit_mapping(size_t size) {
 }
 
 static void break_jit_detach(void) {
-    register int op asm("x0") = 0;
+    int op = 0;
     __asm__ volatile (
         "brk #0xf00e\n"   /* Tell StikDebug to detach */
         :
