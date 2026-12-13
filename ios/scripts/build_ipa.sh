@@ -83,9 +83,11 @@ echo "[build_ipa] copying Info.plist and entitlements..."
 cp "$IOS/Henge/Info.plist" "$APP/Info.plist"
 cp "$ROOT/Henge.entitlements" "$APP/Entitlements.plist"
 
-echo "[build_ipa] codesigning..."
+ENT="${HENGE_ENTITLEMENTS:-$ROOT/Henge/Henge.dist.entitlements}"
+
+echo "[build_ipa] codesigning with $ENT..."
 codesign --force --sign - --timestamp=none \
-  --entitlements "$ROOT/Henge.entitlements" "$APP/Henge-Xcode"
+  --entitlements "$ENT" "$APP/Henge-Xcode"
 
 echo "[build_ipa] packaging IPA..."
 STAGE="$(mktemp -d "$BUILD/stage.XXXXXX")"
