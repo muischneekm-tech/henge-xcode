@@ -9,14 +9,11 @@ struct BuildView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        Text(output)
-                            .font(.system(.body, design: .monospaced))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding()
-                            .id("output")
-                    }
+                ScrollView {
+                    Text(output)
+                        .font(.system(.body, design: .monospaced))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
                 }
                 HStack {
                     Button("Build") {
@@ -28,7 +25,6 @@ struct BuildView: View {
                                 output += result
                                 output += "\nbuild finished (exit \(result.contains("error") ? "fail" : "ok")).\n"
                                 isBuilding = false
-                                proxy.scrollTo("output", anchor: .bottom)
                             }
                         }
                     }
