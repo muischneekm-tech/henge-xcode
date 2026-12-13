@@ -41,7 +41,7 @@ struct ContentView: View {
                                     Image(systemName: "xcode.icon")
                                     Text(project.name)
                                     Spacer()
-                                    Text(project.path.lastPathComponent)
+                                    Text(project.url.lastPathComponent)
                                         .foregroundColor(.secondary)
                                         .font(.caption)
                                 }

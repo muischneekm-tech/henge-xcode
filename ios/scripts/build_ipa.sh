@@ -47,6 +47,7 @@ echo "[build_ipa] compiling Swift + linking executable in one pass..."
 SWIFT_SRCS=(
   "$IOS/Henge/HengeApp.swift"
   "$IOS/Henge/HengeAppDelegate.swift"
+  "$IOS/Henge/HomeView.swift"
   "$IOS/Henge/BuildView.swift"
   "$IOS/Henge/SettingsView.swift"
   "$IOS/Henge/Project.swift"
