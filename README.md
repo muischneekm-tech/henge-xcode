@@ -43,7 +43,7 @@ Or via GitHub Actions: Actions → Build Henge-Xcode IPA → Run workflow.
 
 1. Install the IPA on your iOS device
 2. Open Henge-Xcode — JIT prewarms a 768 MB executable region at launch
-3. Copy your source files (`.c`, `.cpp`, `.m`, `.mm`, `.swift`) into the app's Documents folder via the Files app
+3. Tap **Import** to pick source files (`.c`, `.cpp`, `.m`, `.mm`, `.swift`) from anywhere on your device — no Files app needed
 4. Select a source file/folder → Build
 5. Products appear through the JIT-emulated toolchain
 
