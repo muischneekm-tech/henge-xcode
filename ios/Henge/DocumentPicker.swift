@@ -20,9 +20,9 @@ struct DocumentPicker: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
         let types: [UTType] = [
-            .sourceCode, .cSource, .objectiveCSource, .cppSource, .swiftSource,
-            UTType(filenameExtension: "h")!, UTType(filenameExtension: "hpp")!,
-            UTType.folder
+            .sourceCode, .cSource, .objectiveCSource, .swiftSource,
+            UTType(filenameExtension: "cpp")!, UTType(filenameExtension: "h")!,
+            UTType(filenameExtension: "hpp")!, UTType.folder
         ]
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
         picker.allowsMultipleSelection = true
