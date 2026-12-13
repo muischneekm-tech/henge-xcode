@@ -70,7 +70,9 @@ struct BuildView: View {
         var cArgs = args.map { strdup($0) }
         let rc: Int32 = cArgs.withUnsafeMutableBufferPointer { buffer in
             guard let base = buffer.baseAddress else { return -1 }
-            return henge_tl_run_tool("clang", Int32(cArgs.count), base)
+            return base.withMemoryRebound(to: UnsafePointer<CChar>?.self, capacity: cArgs.count) { ptr in
+                henge_tl_run_tool("clang", Int32(cArgs.count), ptr)
+            }
         }
         defer { cArgs.forEach { free($0) } }
 
