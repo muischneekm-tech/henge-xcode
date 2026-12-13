@@ -45,32 +45,6 @@ struct BuildView: View {
     private func buildProject(_ project: Project) -> String {
         var result = ""
 
-        // The host/xcode-tl.c entry point loads a Mach-O and runs it.
-        // For source files, we first need to compile them to Mach-O via
-        // the TL-emulated clang, then run the result.
-        //
-        // For now: invoke xcode-tl with "clang" and the source file(s).
-        var args = ["clang"]
-        switch project.kind {
-        case .singleFile:
-            args.append(project.url.path)
-            args.append("-o")
-            args.append("\(project.url.deletingPathExtension().path)_out")
-        case .folder:
-            // Collect all source files in the folder
-            let contents = (try? FileManager.default.contentsOfDirectory(at: project.url,
-                includingPropertiesForKeys: nil)) ?? []
-            for f in contents where ["c", "cpp", "m", "mm", "swift"].contains(f.pathExtension.lowercased()) {
-                args.append(f.path)
-            }
-            args.append("-o")
-            args.append("\(project.url.path)/build_out")
-        }
-
-        args.append("-arch")
-        args.append("arm64")
-        args.append("-mmacosx-version-min=15.0")
-
         // Call into the TL: load clang Mach-O and run main with args
         // This goes through host/xcode-tl.c's henge_tl_run_tool()
         var args = ["clang"]
