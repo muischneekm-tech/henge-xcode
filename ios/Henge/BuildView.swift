@@ -68,10 +68,11 @@ struct BuildView: View {
         args.append("-mmacosx-version-min=15.0")
 
         var cArgs = args.map { strdup($0) }
+        let argCount = Int32(cArgs.count)
         let rc: Int32 = cArgs.withUnsafeMutableBufferPointer { buffer in
             guard let base = buffer.baseAddress else { return -1 }
-            return base.withMemoryRebound(to: UnsafePointer<CChar>?.self, capacity: cArgs.count) { ptr in
-                henge_tl_run_tool("clang", Int32(cArgs.count), ptr)
+            return base.withMemoryRebound(to: UnsafePointer<CChar>?.self, capacity: argCount) { ptr in
+                henge_tl_run_tool("clang", argCount, ptr)
             }
         }
         defer { cArgs.forEach { free($0) } }
